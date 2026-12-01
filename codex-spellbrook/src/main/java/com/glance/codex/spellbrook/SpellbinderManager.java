@@ -49,7 +49,7 @@ public class SpellbinderManager implements Manager, Listener {
                     : "SB-Magic is not loaded, " + ONLY);
             return;
         }
-        listen();
+        Casts.listen(plugin, this, collectables);
         plugin.getLogger().info("Recording spell casts in the Spellbinder");
     }
 
@@ -66,33 +66,41 @@ public class SpellbinderManager implements Manager, Listener {
         }
     }
 
-    private void listen() {
-        plugin.getServer().getPluginManager().registerEvent(
-                WandSpellCastEvent.class,
-                this,
-                EventPriority.MONITOR,
-                (listener, event) -> record((WandSpellCastEvent) event),
-                plugin,
-                true
-        );
-    }
+    // Apart from the manager because Guice reads its method signatures, and one naming the event threw without SB-Magic
+    private static final class Casts {
 
-    // The event fires only once the cast has succeeded, so no further check is needed here
-    private void record(@NotNull WandSpellCastEvent event) {
-        String id = event.getSpell().getId();
-        if (id == null || id.isBlank()) return;
-
-        // fromString rather than the constructor: an id the server allows but a key does not would
-        // otherwise throw inside the handler on every cast of that spell
-        NamespacedKey key = NamespacedKey.fromString(NAMESPACE + ":" + id);
-        if (key == null) {
-            plugin.getLogger().warning("Spell id '" + id + "' cannot be a collectable key");
-            return;
+        static void listen(@NotNull Plugin plugin, @NotNull Listener owner, @NotNull CollectableManager collectables) {
+            plugin.getServer().getPluginManager().registerEvent(
+                    WandSpellCastEvent.class,
+                    owner,
+                    EventPriority.MONITOR,
+                    (listener, event) -> record(plugin, collectables, (WandSpellCastEvent) event),
+                    plugin,
+                    true
+            );
         }
 
-        collectables.unlock(event.getPlayer(), key).exceptionally(error -> {
-            plugin.getLogger().log(Level.WARNING, "Could not record a cast of " + id, error);
-            return false;
-        });
+        // The event fires only once the cast has succeeded, so no further check is needed here
+        private static void record(
+                @NotNull Plugin plugin,
+                @NotNull CollectableManager collectables,
+                @NotNull WandSpellCastEvent event
+        ) {
+            String id = event.getSpell().getId();
+            if (id == null || id.isBlank()) return;
+
+            // fromString rather than the constructor: an id the server allows but a key does not would
+            // otherwise throw inside the handler on every cast of that spell
+            NamespacedKey key = NamespacedKey.fromString(NAMESPACE + ":" + id);
+            if (key == null) {
+                plugin.getLogger().warning("Spell id '" + id + "' cannot be a collectable key");
+                return;
+            }
+
+            collectables.unlock(event.getPlayer(), key).exceptionally(error -> {
+                plugin.getLogger().log(Level.WARNING, "Could not record a cast of " + id, error);
+                return false;
+            });
+        }
     }
 }
