@@ -8,6 +8,7 @@ import com.glance.codex.utils.item.LoreMergeMode;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.inventory.ItemFlag;
@@ -102,6 +103,12 @@ public class ItemBuilder {
 
                 meta.addEnchant(fake, 1, true);
                 meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
+            }
+
+            if (entry instanceof ItemEntry item) {
+                NamespacedKey model = item.itemModel() == null ? null : NamespacedKey.fromString(item.itemModel());
+                if (model != null) meta.setItemModel(model);
+                if (item.hideTooltip()) meta.setHideTooltip(true);
             }
 
             // todo skull & 1.20.5+ component system (will need updated api version so new util)

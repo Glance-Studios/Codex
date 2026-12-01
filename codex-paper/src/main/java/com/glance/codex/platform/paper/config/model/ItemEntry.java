@@ -47,6 +47,13 @@ public class ItemEntry implements ConfigSerializable, ItemConfig {
     @ConfigField
     private Map<String, Object> itemComponents;
 
+    /** Pack model id such as {@code ns:path}, drawn in place of the material's own model. */
+    @ConfigField
+    private String itemModel;
+
+    @ConfigField
+    private boolean hideTooltip;
+
     @ConfigField
     private LineWrapOptions lineWrap;
 
@@ -90,6 +97,10 @@ public class ItemEntry implements ConfigSerializable, ItemConfig {
         entry.lineWrap(LineWrapOptions.from(config.lineWrap()));
         entry.loreMergeMode(config.loreMergeMode());
         entry.glint(config.glint());
+        if (config instanceof ItemEntry source) {
+            entry.itemModel(source.itemModel());
+            entry.hideTooltip(source.hideTooltip());
+        }
 
         return entry;
     }
