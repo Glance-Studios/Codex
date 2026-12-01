@@ -11,6 +11,7 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -40,6 +41,8 @@ final class CollectablesVM {
     final MutableState<ConcurrentHashMap<String, Set<String>>> unlockedMap;
     /** Namespaces currently being loaded from storage */
     final MutableState<Set<String>> loading;
+    /** Map of namespace -> entry ID -> count for the player, present once requested */
+    final MutableState<ConcurrentHashMap<String, Map<String, Long>>> countsMap;
     /** Incremented to force a GUI re-render when state changes */
     final MutableState<Integer> tick;
 
@@ -71,6 +74,7 @@ final class CollectablesVM {
             holder.remember(0),
             holder.remember(new ConcurrentHashMap<>()),
             holder.remember(Collections.newSetFromMap(new ConcurrentHashMap<>())),
+            holder.remember(new ConcurrentHashMap<>()),
             holder.remember(0)
         );
         vm.unlockedMap.get().put(initialNs, new HashSet<>(initialUnlocked));
@@ -103,6 +107,25 @@ final class CollectablesVM {
     void markUnlocked(String ns, String id) {
         unlockedMap.get().computeIfAbsent(ns, k -> new HashSet<>()).add(id);
         forceRepaint();
+    }
+
+    /** Counts for the given namespace, or an empty map until they have loaded */
+    Map<String, Long> counts(String ns) { return countsMap.get().getOrDefault(ns, Map.of()); }
+
+    /** Loads a namespace's counts once per menu, repainting only if there is anything to show. */
+    void ensureCounts(String ns) {
+        if (countsMap.get().putIfAbsent(ns, Map.of()) != null) return;
+        manager.counts(player, ns).whenComplete((counts, err) ->
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (err != null) {
+                        plugin.getLogger().warning("[Collectables] Count fetch failed ns=" + ns + ": " + err.getMessage());
+                        return;
+                    }
+                    if (counts.isEmpty()) return;
+                    countsMap.get().put(ns, Map.copyOf(counts));
+                    forceRepaint();
+                })
+        );
     }
 
     /**

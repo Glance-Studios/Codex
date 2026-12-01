@@ -22,6 +22,7 @@ import dev.triumphteam.gui.paper.Gui;
 import dev.triumphteam.nova.MutableState;
 import lombok.extern.slf4j.Slf4j;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.TextReplacementConfig;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.minimessage.MiniMessage;
@@ -71,6 +72,8 @@ public class CollectablesMenu {
     private final static Component LOADING_TEXT =
             Component.text(" (Loading…)", NamedTextColor.GRAY, TextDecoration.ITALIC);
 
+    private static final String COUNT_TOKEN = "{count}";
+
     private final Plugin plugin;
     private final CollectableMenuConfig cfg;
     private final PlaceholderService placeholderService;
@@ -103,7 +106,7 @@ public class CollectablesMenu {
     public void open(@NotNull Player player, boolean debug) {
         int rows = Math.max(1, Math.min(6, cfg.rows()));
 
-        final List<CollectableRepository> repos = new ArrayList<>(collectableManager.getRepositories());
+        final List<CollectableRepository> repos = orderRepos(collectableManager.getRepositories());
         if (repos.isEmpty()) {
             Gui.of(rows).title(MM.deserialize("<red>No collections configured")).build().open(player);
             return;
@@ -196,7 +199,7 @@ public class CollectablesMenu {
         Set<String> unlocked = vm.unlocked(namespace);
         boolean showLoadingBadge = !cached && vm.isLoading(namespace); // TODO: and config flag
 
-        paintEntries(container, player, repo, unlocked, vm.entryPage, showLoadingBadge, click -> {
+        paintEntries(container, player, repo, unlocked, vm.counts(namespace), vm.entryPage, showLoadingBadge, click -> {
             if (!click.unlocked()) return;
             if (!(click.collectable() instanceof PlayerCollectable pc)) return;
             NamespacedKey key = new NamespacedKey(namespace, click.entryId());
@@ -227,6 +230,7 @@ public class CollectablesMenu {
 
         // Fetch only when selecting a repo and it's not cached yet
         vm.ensureLoaded(namespace);
+        vm.ensureCounts(namespace);
     }
 
     /**
@@ -243,15 +247,17 @@ public class CollectablesMenu {
         final List<Integer> slots = cfg.repoSlots().resolve(cfg.rows());
         if (slots.isEmpty() || repos.isEmpty()) return;
 
+        final int[] tabs = tabPositions(repos);
         final int perPage = slots.size();
-        final int maxPage = Math.max(0, (repos.size() - 1) / perPage);
+        final int maxPage = Arrays.stream(tabs).max().orElse(0) / perPage;
         final int page = Math.max(0, Math.min(repoPage.get(), maxPage));
         final int start = page * perPage;
-        final int end = Math.min(start + perPage, repos.size());
 
         // render page
-        for (int i = start; i < end; i++) {
-            final int slot = slots.get(i - start);
+        for (int i = 0; i < repos.size(); i++) {
+            final int onPage = tabs[i] - start;
+            if (onPage < 0 || onPage >= perPage) continue;
+            final int slot = slots.get(onPage);
             final CollectableRepository repo = repos.get(i);
 
             final ItemStack icon = (repo == selectedRepo)
@@ -267,9 +273,8 @@ public class CollectablesMenu {
             setAtSlot(container, slot, btn);
         }
 
-        final boolean paging = needsPaging(repos.size(), perPage);
-        final boolean showPrev = paging && page > 0;
-        final boolean showNext = paging && page < maxPage;
+        final boolean showPrev = page > 0;
+        final boolean showNext = page < maxPage;
 
         placeIf(showPrev, container, cfg.repoPrev(), () -> {
             final ItemStack prev = ItemBuilder.fromConfig(cfg.repoPrevItem(), player, placeholderService).build();
@@ -284,6 +289,29 @@ public class CollectablesMenu {
         });
     }
 
+    /** Repos in {@code repo.order}, then the rest by namespace, so a tab stays put across restarts. */
+    private List<CollectableRepository> orderRepos(Collection<CollectableRepository> all) {
+        final List<String> order = cfg.repoOrder();
+        final List<CollectableRepository> sorted = new ArrayList<>(all);
+        sorted.sort(Comparator.comparingInt((CollectableRepository repo) -> {
+            int at = order.indexOf(repo.namespace());
+            return at < 0 ? Integer.MAX_VALUE : at;
+        }).thenComparing(CollectableRepository::namespace));
+        return sorted;
+    }
+
+    /** Tab index of each repo in {@code repos}: a listed repo keeps its index, the rest follow on. */
+    private int[] tabPositions(List<CollectableRepository> repos) {
+        final List<String> order = cfg.repoOrder();
+        final int[] tabs = new int[repos.size()];
+        int next = order.size();
+        for (int i = 0; i < repos.size(); i++) {
+            int at = order.indexOf(repos.get(i).namespace());
+            tabs[i] = at >= 0 ? at : next++;
+        }
+        return tabs;
+    }
+
     /**
      * Renders collectable entry icons for the current repository
      */
@@ -292,6 +320,7 @@ public class CollectablesMenu {
             Player player,
             CollectableRepository repo,
             Set<String> unlockedIds,
+            Map<String, Long> counts,
             MutableState<Integer> entryPage,
             boolean loadingBadge,
             Consumer<CollectableClick> onClick
@@ -328,6 +357,7 @@ public class CollectablesMenu {
                     meta.displayName(loadingName);
                 });
             }
+            fillCount(iconItem, counts.getOrDefault(entryId, 0L));
 
             GuiItem<Player, ItemStack> icon = dev.triumphteam.gui.paper.builder.item.ItemBuilder
                 .from(iconItem)
@@ -350,6 +380,20 @@ public class CollectablesMenu {
             final ItemStack next = ItemBuilder.fromConfig(cfg.entryNextItem(), player, placeholderService).build();
             return dev.triumphteam.gui.paper.builder.item.ItemBuilder.from(next).asGuiItem((v, ctx) ->
                     entryPage.update(p -> Math.min(maxPage, p + 1)));
+        });
+    }
+
+    /** Writes the player's count for an entry over {@code {count}} in its icon's name and lore. */
+    private static void fillCount(ItemStack item, long count) {
+        TextReplacementConfig fill = TextReplacementConfig.builder()
+                .matchLiteral(COUNT_TOKEN)
+                .replacement(String.valueOf(count))
+                .build();
+        item.editMeta(meta -> {
+            Component name = meta.displayName();
+            if (name != null) meta.displayName(name.replaceText(fill));
+            List<Component> lore = meta.lore();
+            if (lore != null) meta.lore(lore.stream().map(line -> line.replaceText(fill)).toList());
         });
     }
 

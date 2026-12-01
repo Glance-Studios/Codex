@@ -5,12 +5,17 @@ import com.glance.codex.platform.paper.config.engine.annotation.ConfigPath;
 import com.glance.codex.platform.paper.config.model.ItemEntry;
 import com.glance.codex.platform.paper.menu.config.codec.SlotSpec;
 import com.google.auto.service.AutoService;
+import com.google.inject.Singleton;
 import lombok.Data;
 import lombok.experimental.Accessors;
 import org.bukkit.Material;
 
+import java.util.List;
+
 @Data
 @Accessors(fluent = true)
+// Without it the menu is injected a fresh default instance and the yml is silently ignored
+@Singleton
 @Config(path = "menus/collectables")
 @AutoService(Config.Handler.class)
 public class CollectableMenuConfig implements Config.Handler {
@@ -27,6 +32,9 @@ public class CollectableMenuConfig implements Config.Handler {
     @ConfigPath("repo.slots") private SlotSpec repoSlots = SlotSpec.of("row:6 cols:2-8");
     @ConfigPath("repo.nav.prev") private SlotSpec repoPrev = SlotSpec.of("row:6 col:1");
     @ConfigPath("repo.nav.next") private SlotSpec repoNext = SlotSpec.of("row:6 col:9");
+
+    /** Namespaces by tab, so art that draws a tab's icon keeps its repo even when one is missing. */
+    @ConfigPath("repo.order") private List<String> repoOrder = List.of();
 
     // Filler
     @ConfigPath("items.filler") private ItemEntry filler = ItemEntry
