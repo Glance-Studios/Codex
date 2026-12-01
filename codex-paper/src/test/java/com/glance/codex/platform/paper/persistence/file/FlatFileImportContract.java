@@ -1,6 +1,7 @@
 package com.glance.codex.platform.paper.persistence.file;
 
 import com.glance.codex.api.data.PlayerCollectables;
+import com.glance.codex.platform.paper.persistence.StorageExecutor;
 import com.glance.codex.platform.paper.persistence.config.SqlBootstrap;
 import com.glance.codex.platform.paper.persistence.sql.JdbiCollectableStorage;
 import org.junit.jupiter.api.AfterEach;
@@ -26,6 +27,7 @@ abstract class FlatFileImportContract {
 
     private Path directory;
     private SqlBootstrap sql;
+    private StorageExecutor io;
     private JdbiCollectableStorage storage;
     private FlatFileImport job;
 
@@ -43,12 +45,14 @@ abstract class FlatFileImportContract {
             handle.execute("DELETE FROM collectable_counts");
         });
 
-        storage = new JdbiCollectableStorage(sql);
+        io = new StorageExecutor();
+        storage = new JdbiCollectableStorage(sql, io);
         job = new FlatFileImport(directory.toFile(), storage, Logger.getLogger("test"));
     }
 
     @AfterEach
     void close() {
+        if (io != null) io.close();
         // Null when the connection was skipped, since an aborted setup still runs the teardown
         if (storage != null) storage.close();
     }

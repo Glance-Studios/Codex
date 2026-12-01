@@ -2,6 +2,7 @@ package com.glance.codex.platform.paper.persistence.sql;
 
 import com.glance.codex.api.data.PlayerCollectables;
 import com.glance.codex.api.data.storage.CollectableStorage;
+import com.glance.codex.platform.paper.persistence.StorageExecutor;
 import com.glance.codex.platform.paper.persistence.config.SqlBootstrap;
 import com.google.inject.Inject;
 import com.google.inject.Singleton;
@@ -17,10 +18,12 @@ import java.util.function.Function;
 public class JdbiCollectableStorage implements CollectableStorage, AutoCloseable {
 
     private final SqlBootstrap sql;
+    private final StorageExecutor io;
 
     @Inject
-    public JdbiCollectableStorage(@NotNull final SqlBootstrap bootstrap) {
+    public JdbiCollectableStorage(@NotNull final SqlBootstrap bootstrap, @NotNull final StorageExecutor io) {
         this.sql = bootstrap;
+        this.io = io;
     }
 
     @Override
@@ -31,19 +34,19 @@ public class JdbiCollectableStorage implements CollectableStorage, AutoCloseable
     @Override
     public CompletableFuture<Set<String>> loadUnlockedIds(@NotNull UUID playerId, @NotNull String namespace) {
         return CompletableFuture.supplyAsync(() ->
-                read(dao -> dao.loadIds(playerId.toString(), namespace)));
+                read(dao -> dao.loadIds(playerId.toString(), namespace)), io);
     }
 
     @Override
     public CompletableFuture<Boolean> putUnlock(@NotNull UUID playerId, @NotNull String namespace, @NotNull String id, long whenMillis) {
         return CompletableFuture.supplyAsync(() ->
-                read(dao -> dao.insertUnlock(playerId.toString(), namespace, id, whenMillis)) > 0);
+                read(dao -> dao.insertUnlock(playerId.toString(), namespace, id, whenMillis)) > 0, io);
     }
 
     @Override
     public CompletableFuture<Void> recordReplay(@NotNull UUID playerId, @NotNull String namespace, @NotNull String id, long whenMillis) {
         return CompletableFuture.runAsync(() ->
-                write(dao -> dao.updateReplay(playerId.toString(), namespace, id, whenMillis)));
+                write(dao -> dao.updateReplay(playerId.toString(), namespace, id, whenMillis)), io);
     }
 
     @Override
@@ -51,7 +54,7 @@ public class JdbiCollectableStorage implements CollectableStorage, AutoCloseable
         return CompletableFuture.supplyAsync(() -> read(dao -> {
             dao.deleteCount(playerId.toString(), namespace, id);
             return dao.deleteOne(playerId.toString(), namespace, id);
-        }) > 0);
+        }) > 0, io);
     }
 
     @Override
@@ -59,7 +62,7 @@ public class JdbiCollectableStorage implements CollectableStorage, AutoCloseable
         return CompletableFuture.supplyAsync(() -> read(dao -> {
             dao.deleteCountNamespace(playerId.toString(), namespace);
             return dao.deleteNamespace(playerId.toString(), namespace);
-        }));
+        }), io);
     }
 
     @Override
@@ -67,13 +70,13 @@ public class JdbiCollectableStorage implements CollectableStorage, AutoCloseable
         return CompletableFuture.runAsync(() -> write(dao -> {
             dao.deleteAllCountsForPlayer(playerId.toString());
             dao.deleteAllForPlayer(playerId.toString());
-        }));
+        }), io);
     }
 
     @Override
     public CompletableFuture<Boolean> isUnlocked(@NotNull UUID playerId, @NotNull String namespace, @NotNull String id) {
         return CompletableFuture.supplyAsync(() -> Boolean.TRUE.equals(
-                read(dao -> dao.exists(playerId.toString(), namespace, id))));
+                read(dao -> dao.exists(playerId.toString(), namespace, id))), io);
     }
 
     @Override
@@ -85,7 +88,7 @@ public class JdbiCollectableStorage implements CollectableStorage, AutoCloseable
             dao.addCount(playerId.toString(), namespace, id, by);
             Long now = dao.getCount(playerId.toString(), namespace, id);
             return now == null ? 0L : now;
-        }));
+        }), io);
     }
 
     @Override
@@ -95,7 +98,7 @@ public class JdbiCollectableStorage implements CollectableStorage, AutoCloseable
         return CompletableFuture.supplyAsync(() -> {
             Long amount = read(dao -> dao.getCount(playerId.toString(), namespace, id));
             return amount == null ? 0L : amount;
-        });
+        }, io);
     }
 
     @Override
@@ -111,7 +114,7 @@ public class JdbiCollectableStorage implements CollectableStorage, AutoCloseable
                 counts.put(row.id, row.amount == null ? 0L : row.amount);
             }
             return counts;
-        });
+        }, io);
     }
 
     @Override
@@ -138,7 +141,7 @@ public class JdbiCollectableStorage implements CollectableStorage, AutoCloseable
             }
 
             return snapshot;
-        });
+        }, io);
     }
 
     @Override
@@ -163,7 +166,7 @@ public class JdbiCollectableStorage implements CollectableStorage, AutoCloseable
                 }
             });
             return null;
-        }));
+        }), io);
     }
 
     private <R> R read(@NotNull Function<CollectableDao, R> work) {

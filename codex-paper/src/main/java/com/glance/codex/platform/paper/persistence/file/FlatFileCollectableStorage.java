@@ -2,6 +2,7 @@ package com.glance.codex.platform.paper.persistence.file;
 
 import com.glance.codex.api.data.PlayerCollectables;
 import com.glance.codex.api.data.storage.CollectableStorage;
+import com.glance.codex.platform.paper.persistence.StorageExecutor;
 import com.glance.codex.platform.paper.persistence.config.CollectableStorageConfig;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -28,12 +29,15 @@ public class FlatFileCollectableStorage implements CollectableStorage {
     private final Gson gson = new GsonBuilder().setPrettyPrinting().create();
     private final File baseDir;
     private final Object fileIOLock = new Object();
+    private final StorageExecutor io;
 
     @Inject
     public FlatFileCollectableStorage(
         @NotNull Plugin plugin,
-        @NotNull CollectableStorageConfig config
+        @NotNull CollectableStorageConfig config,
+        @NotNull StorageExecutor io
     ) {
+        this.io = io;
         if (config.backend() != CollectableStorageConfig.Backend.FLATFILE) {
             throw new IllegalStateException("Configured Storage Backend was '" + config.backend().name() +
                     "' when attempting to create FlatFileCollectableStorage, this is not allowed. " +
@@ -68,7 +72,7 @@ public class FlatFileCollectableStorage implements CollectableStorage {
 
     @Override
     public CompletableFuture<Set<String>> loadUnlockedIds(@NotNull UUID playerId, @NotNull String namespace) {
-        return CompletableFuture.supplyAsync(() -> loadData(playerId).unlocks().getOrDefault(namespace, Set.of()));
+        return CompletableFuture.supplyAsync(() -> loadData(playerId).unlocks().getOrDefault(namespace, Set.of()), io);
     }
 
     @Override
@@ -80,7 +84,7 @@ public class FlatFileCollectableStorage implements CollectableStorage {
                 if (added) saveData(playerId, data);
                 return added;
             }
-        });
+        }, io);
     }
 
     @Override
@@ -91,7 +95,7 @@ public class FlatFileCollectableStorage implements CollectableStorage {
                 data.markReplay(namespace, id, whenMillis);
                 saveData(playerId, data);
             }
-        });
+        }, io);
     }
 
     @Override
@@ -118,7 +122,7 @@ public class FlatFileCollectableStorage implements CollectableStorage {
                 if (removed) saveData(playerId, data);
                 return removed;
             }
-        });
+        }, io);
     }
 
     @Override
@@ -136,7 +140,7 @@ public class FlatFileCollectableStorage implements CollectableStorage {
                 if (count > 0 || hadCounts) saveData(playerId, data);
                 return count;
             }
-        });
+        }, io);
     }
 
     @Override
@@ -150,12 +154,12 @@ public class FlatFileCollectableStorage implements CollectableStorage {
                     throw new RuntimeException(e);
                 }
             }
-        });
+        }, io);
     }
 
     @Override
     public CompletableFuture<Boolean> isUnlocked(@NotNull UUID playerId, @NotNull String namespace, @NotNull String id) {
-        return CompletableFuture.supplyAsync(() -> loadData(playerId).isUnlocked(namespace, id));
+        return CompletableFuture.supplyAsync(() -> loadData(playerId).isUnlocked(namespace, id), io);
     }
 
     @Override
@@ -169,14 +173,14 @@ public class FlatFileCollectableStorage implements CollectableStorage {
                 saveData(playerId, data);
                 return next;
             }
-        });
+        }, io);
     }
 
     @Override
     public CompletableFuture<Long> getCount(
         @NotNull UUID playerId, @NotNull String namespace, @NotNull String id
     ) {
-        return CompletableFuture.supplyAsync(() -> loadData(playerId).count(namespace, id));
+        return CompletableFuture.supplyAsync(() -> loadData(playerId).count(namespace, id), io);
     }
 
     @Override
@@ -184,17 +188,17 @@ public class FlatFileCollectableStorage implements CollectableStorage {
         @NotNull UUID playerId, @NotNull String namespace
     ) {
         return CompletableFuture.supplyAsync(() ->
-                new HashMap<>(loadData(playerId).counts().getOrDefault(namespace, Map.of())));
+                new HashMap<>(loadData(playerId).counts().getOrDefault(namespace, Map.of())), io);
     }
 
     @Override
     public CompletableFuture<PlayerCollectables> loadSnapshot(@NotNull UUID playerId) {
-        return CompletableFuture.supplyAsync(() -> loadData(playerId));
+        return CompletableFuture.supplyAsync(() -> loadData(playerId), io);
     }
 
     @Override
     public CompletableFuture<Void> saveSnapshot(@NotNull UUID playerId, @NotNull PlayerCollectables snapshot) {
-        return CompletableFuture.runAsync(() -> saveData(playerId, snapshot));
+        return CompletableFuture.runAsync(() -> saveData(playerId, snapshot), io);
     }
 
 }

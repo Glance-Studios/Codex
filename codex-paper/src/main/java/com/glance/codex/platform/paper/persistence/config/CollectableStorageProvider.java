@@ -1,6 +1,7 @@
 package com.glance.codex.platform.paper.persistence.config;
 
 import com.glance.codex.api.data.storage.CollectableStorage;
+import com.glance.codex.platform.paper.persistence.StorageExecutor;
 import com.glance.codex.platform.paper.persistence.file.FlatFileCollectableStorage;
 import com.glance.codex.platform.paper.persistence.file.FlatFileImport;
 import com.glance.codex.platform.paper.persistence.sql.JdbiCollectableStorage;
@@ -20,6 +21,7 @@ public class CollectableStorageProvider implements Provider<CollectableStorage> 
     private final CollectableStorageConfig cfg;
     private final Provider<FlatFileCollectableStorage> flat;
     private final Provider<JdbiCollectableStorage> sql;
+    private final StorageExecutor io;
     private @Nullable CollectableStorage cached;
 
     @Inject
@@ -27,12 +29,14 @@ public class CollectableStorageProvider implements Provider<CollectableStorage> 
         @NotNull final Plugin plugin,
         @NotNull final CollectableStorageConfig cfg,
         @NotNull final Provider<FlatFileCollectableStorage> flat,
-        @NotNull final Provider<JdbiCollectableStorage> sql
+        @NotNull final Provider<JdbiCollectableStorage> sql,
+        @NotNull final StorageExecutor io
     ) {
         this.plugin = plugin;
         this.cfg = cfg;
         this.flat = flat;
         this.sql = sql;
+        this.io = io;
     }
 
     /**
@@ -57,8 +61,9 @@ public class CollectableStorageProvider implements Provider<CollectableStorage> 
         return cached;
     }
 
-    /** Releases the connection pool, if one was ever opened. Safe to call more than once. */
+    /** Lets queued writes finish, then releases the connection pool if one was opened. Safe to call more than once. */
     public void shutdown() {
+        io.close();
         if (!(cached instanceof AutoCloseable closeable)) return;
         try {
             closeable.close();
