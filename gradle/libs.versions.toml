@@ -6,6 +6,7 @@ codex = "1.1.3"
 
 # Spellbrook's own plugins, for the spellbrook variant jar only
 spellbrook = "1.21.11-1.0.0-SNAPSHOT"
+mythic = "5.13.0"
 
 # Cloud
 cloud = "2.0.0"
@@ -45,6 +46,7 @@ codex-api = { module = "com.glance.codex:codex-api", version.ref = "codex" }
 # gg.spellbrook.common live in the shaded jar the server actually runs, hence both.
 spellbrook-magic = { module = "gg.spellbrook.plugins:magic", version.ref = "spellbrook" }
 spellbrook-common = { module = "gg.spellbrook.plugins:common", version.ref = "spellbrook" }
+mythic-dist = { module = "io.lumine:Mythic-Dist", version.ref = "mythic" }
 
 # Cloud
 cloud-core = { module = "org.incendo:cloud-core", version.ref = "cloud" }

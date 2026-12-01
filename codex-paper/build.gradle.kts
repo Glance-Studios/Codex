@@ -254,6 +254,12 @@ paper {
             joinClasspath = true
             load = PaperPluginDescription.RelativeLoadOrder.BEFORE
         }
+        // Same reason as SB-Magic: the Bestiary probes for the MythicMobs death event
+        register("MythicMobs") {
+            required = false
+            joinClasspath = true
+            load = PaperPluginDescription.RelativeLoadOrder.BEFORE
+        }
     }
 }
 

@@ -16,6 +16,7 @@ repositories {
             password = providers.gradleProperty("gpr.key").orNull ?: System.getenv("GITHUB_TOKEN")
         }
     }
+    maven("https://mvn.lumine.io/repository/maven-public/")
 }
 
 dependencies {
@@ -27,6 +28,9 @@ dependencies {
     // gg.spellbrook.common live in the shaded jar the server runs, hence both.
     compileOnly(libs.spellbrook.magic)
     compileOnly(libs.spellbrook.common)
+
+    // Only the death event is used, so none of the dist's own dependencies are wanted
+    compileOnly(libs.mythic.dist) { isTransitive = false }
 
     compileOnly(libs.auto.service.annotations)
     annotationProcessor(libs.auto.service)
