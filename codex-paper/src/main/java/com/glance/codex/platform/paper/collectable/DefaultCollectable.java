@@ -207,7 +207,7 @@ public class DefaultCollectable extends PlayerCollectable implements ConfigSeria
     @Override
     public @NotNull ItemStack iconLocked(@Nullable OfflinePlayer player) {
         if (lockedIcon.displayName() == null || lockedIcon.displayName().isBlank()) {
-            lockedIcon.displayName("<dark_gray>???");
+            lockedIcon.displayName("<dark_gray><italic>???");
         }
         return ItemBuilder.fromConfig(lockedIcon, player, CodexPlugin.getInstance().placeholderService()).build();
     }

@@ -6,6 +6,7 @@ import com.glance.codex.api.text.PlaceholderService;
 import com.glance.codex.platform.paper.config.model.ItemEntry;
 import com.glance.codex.utils.item.LoreMergeMode;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -80,10 +81,10 @@ public class ItemBuilder {
                 loreRaw = resolver.apply(loreRaw, player);
             }
 
-            Component nameComponent = mm.deserialize(nameRaw);
+            Component nameComponent = upright(nameRaw);
             List<String> wrappedLoreLines = wrapLoreLines(loreRaw, wrapOptions);
             List<Component> loreComponents = wrappedLoreLines.stream()
-                    .map(mm::deserialize)
+                    .map(ItemBuilder::upright)
                     .toList();
 
             meta.displayName(nameComponent);
@@ -115,6 +116,11 @@ public class ItemBuilder {
         });
 
         return builder;
+    }
+
+    // The client italicises item names and lore unless told otherwise, so italic is opt-in through <italic>
+    private static @NotNull Component upright(@NotNull String raw) {
+        return mm.deserialize(raw).decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE);
     }
 
     private static void applyLore(

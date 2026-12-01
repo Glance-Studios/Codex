@@ -70,7 +70,7 @@ public class CollectablesMenu {
 
     // TODO: add to config
     private final static Component LOADING_TEXT =
-            Component.text(" (Loading…)", NamedTextColor.GRAY, TextDecoration.ITALIC);
+            Component.text(" (Loading...)", NamedTextColor.GRAY).decoration(TextDecoration.ITALIC, false);
 
     private static final String COUNT_TOKEN = "{count}";
 
